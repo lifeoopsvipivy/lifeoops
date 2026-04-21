@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="我的庫存" />
+  <meta name="theme-color" content="#f7f6f2" />
+  <title>我的股票庫存</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f7f6f2;
+      --surface: #ffffff;
+      --border: #e2e0d8;
+      --border2: #ccc9be;
+      --text: #1a1916;
+      --muted: #7a7870;
+      --bg2: #fafaf8;
+      --green: #2d6a4f; --green-bg: #d8f3dc;
+      --red: #c1121f;   --red-bg:   #fde8e9;
+      --yellow: #b5830a; --yellow-bg: #fef3c7;
+      --blue: #1a4f8a;  --blue-bg:  #e8f0fb;
+      --mono: 'IBM Plex Mono', monospace;
+      --sans: 'Noto Sans TC', sans-serif;
+      --radius: 10px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      font-family: var(--sans);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Layout ── */
+    .shell {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px 0;
+    }
+    .topbar-title {
+      font-size: 17px;
+      font-weight: 500;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .tabs {
+      display: flex;
+      gap: 0;
+    }
+    .tab {
+      flex: 1;
+      padding: 8px 4px;
+      font-size: 13px;
+      text-align: center;
+      cursor: pointer;
+      background: none;
+      border: none;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      font-family: var(--sans);
+      transition: all .15s;
+    }
+    .tab.active { color: var(--text); border-bottom-color: var(--text); font-weight: 500; }
+
+    .content {
+      flex: 1;
+      padding: 16px;
+      padding-bottom: calc(16px + var(--safe-bottom));
+      overflow-y: auto;
+    }
+
+    /* ── Summary cards ── */
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .sum-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+    }
+    .sum-label { font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+    .sum-val   { font-size: 14px; font-weight: 500; font-family: var(--mono); }
+
+    /* ── Refresh bar ── */
+    .refresh-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      background: var(--blue-bg);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 11px;
+      color: var(--blue);
+    }
+    .refresh-bar span { flex: 1; }
+    .btn-refresh {
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-family: var(--sans);
+      cursor: pointer;
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      white-space: nowrap;
+    }
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .dot-green { background: var(--green); }
+    .dot-amber { background: var(--yellow); }
+    .dot-gray  { background: #aaa; }
+
+    /* ── Stock cards ── */
+    .stock-list { display: flex; flex-direction: column; gap: 10px; }
+    .stock-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .card-header:active { background: var(--bg2); }
+    .stock-top    { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .stock-name   { font-size: 14px; font-weight: 500; }
+    .stock-meta   { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+    .badge {
+      font-size: 10px; padding: 2px 6px;
+      border-radius: 20px; font-family: var(--mono);
+    }
+    .badge-y    { background: var(--yellow-bg); color: var(--yellow); }
+    .badge-live { background: var(--green-bg);  color: var(--green); }
+    .badge-err  { background: var(--red-bg);    color: var(--red); }
+
+    .live-price { font-size: 15px; font-weight: 500; font-family: var(--mono); text-align: right; }
+    .live-chg   { font-size: 11px; font-family: var(--mono); text-align: right; }
+    .pnl-main   { font-size: 13px; font-weight: 500; font-family: var(--mono); text-align: right; }
+    .pnl-sub    { font-size: 10px; font-family: var(--mono); text-align: right; color: var(--muted); }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .zero { color: var(--muted); }
+
+    .chevron { font-size: 9px; color: var(--muted); transition: transform .2s; margin-left: 4px; }
+    .chevron.open { transform: rotate(180deg); }
+
+    /* ── Card detail ── */
+    .card-detail {
+      border-top: 1px solid var(--border);
+      padding: 12px 14px;
+      background: var(--bg2);
+      display: none;
+    }
+    .card-detail.open { display: block; }
+
+    .detail-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .detail-label { font-size: 10px; color: var(--muted); margin-bottom: 3px; }
+    .detail-val   { font-size: 13px; font-family: var(--mono); font-weight: 500; }
+
+    .manual-input {
+      display: flex; align-items: center; gap: 6px;
+    }
+    .manual-input input {
+      flex: 1; padding: 6px 8px;
+      border: 1px solid var(--border); border-radius: 6px;
+      font-size: 13px; font-family: var(--mono);
+      background: var(--surface); color: var(--text);
+    }
+
+    .breakdown {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+    .brow {
+      display: flex; justify-content: space-between;
+      padding: 3px 0; border-bottom: 0.5px solid var(--border);
+    }
+    .brow:last-child { border: none; font-weight: 500; padding-top: 6px; font-size: 13px; }
+    .brow-label { color: var(--muted); }
+
+    .memo-box {
+      background: var(--yellow-bg);
+      border: 1px solid #e9d68a;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.7;
+      color: #5a4200;
+      margin-bottom: 10px;
+      white-space: pre-wrap;
+    }
+
+    .row-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+      font-family: var(--sans);
+      border: 1px solid var(--border);
+      background: var(--text);
+      color: #fff;
+    }
+    .btn:active { opacity: .75; }
+    .btn-ghost  { background: transparent; color: var(--muted); }
+    .btn-ghost:active { background: var(--border); }
+    .btn-red    { background: var(--red); border-color: var(--red); color: #fff; }
+    .btn-blue   { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn-full   { width: 100%; text-align: center; padding: 12px; font-size: 14px; }
+
+    /* ── Add form ── */
+    .form-section { margin-bottom: 14px; }
+    .form-grid   { display: grid; gap: 10px; }
+    .form-grid-2 { grid-template-columns: 1fr 1fr; }
+    .form-grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+    .field label {
+      font-size: 11px; color: var(--muted);
+      display: block; margin-bottom: 4px; font-weight: 500;
+    }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 10px 12px;
+      border: 1px solid var(--border); border-radius: 8px;
+      font-size: 14px; font-family: var(--sans);
+      background: var(--surface); color: var(--text);
+      -webkit-appearance: none;
+    }
+    .field textarea { resize: vertical; min-height: 80px; }
+    .field input:focus, .field select:focus, .field textarea:focus {
+      outline: none; border-color: var(--border2);
+    }
+    .hint { font-size: 11px; color: var(--muted); line-height: 1.6; margin-top: 6px; }
+
+    /* ── Settings ── */
+    .settings-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .settings-title { font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 10px; letter-spacing: .05em; text-transform: uppercase; }
+
+    /* ── Empty state ── */
+    .empty { text-align: center; padding: 4rem 1rem; color: var(--muted); line-height: 2; }
+
+    /* ── Install banner ── */
+    #install-banner {
+      display: none;
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--text); color: #fff;
+      padding: 14px 16px calc(14px + var(--safe-bottom));
+      font-size: 13px;
+      display: flex; align-items: center; gap: 12px;
+      z-index: 200;
+    }
+    #install-banner span { flex: 1; }
+    #install-banner button {
+      padding: 7px 14px;
+      border-radius: 6px;
+      border: none;
+      font-family: var(--sans);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    #install-banner .btn-install { background: #fff; color: var(--text); font-weight: 500; }
+    #install-banner .btn-dismiss { background: transparent; color: rgba(255,255,255,.6); }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #18181610; --surface: #1e1e1c; --border: #2e2d28; --border2: #3e3d38;
+        --text: #f0ede8; --muted: #8a8880; --bg2: #1a1a18;
+        --green: #5abf7e; --green-bg: #0d2e1a;
+        --red: #e85555;   --red-bg:   #2e0d0d;
+        --yellow: #d4a030; --yellow-bg: #2a2000;
+        --blue: #4d8fd4;  --blue-bg:  #0d1e35;
+      }
+      html, body { background: #141412; }
+      .memo-box { color: #c9a03a; }
+    }
+  </style>
+</head>
+<body>
+<div class="shell">
+  <!-- Top bar -->
+  <div class="topbar">
+    <div class="topbar-title">
+      <span>📊 我的股票庫存</span>
+      <span id="last-update" style="font-size:11px;color:var(--muted);font-family:var(--mono);"></span>
+    </div>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('portfolio')">庫存</button>
+      <button class="tab" onclick="switchTab('add')">新增</button>
+      <button class="tab" onclick="switchTab('settings')">設定</button>
+    </div>
+  </div>
+
+  <!-- Portfolio tab -->
+  <div class="content" id="tab-portfolio">
+    <div class="refresh-bar">
+      <span class="status-dot dot-gray" id="api-dot"></span>
+      <span id="api-txt">點右側按鈕更新股價</span>
+      <button class="btn-refresh" onclick="refreshAll()">↻ 更新</button>
+    </div>
+    <div class="summary" id="summary-bar"></div>
+    <div class="stock-list" id="stock-list"></div>
+  </div>
+
+  <!-- Add tab -->
+  <div class="content" id="tab-add" style="display:none;">
+    <div class="form-section">
+      <div class="form-grid form-grid-2">
+        <div class="field"><label>標的代號</label><input id="f-symbol" placeholder="1519" autocapitalize="characters" /></div>
+        <div class="field"><label>標的名稱</label><input id="f-name" placeholder="華城" /></div>
+      </div>
+    </div>
+    <div class="form-section">
+      <div class="form-grid form-grid-3">
+        <div class="field"><label>市場</label>
+          <select id="f-market">
+            <option value="TW">台股上市</option>
+            <option value="TW_OTC">台股上櫃</option>
+            <option value="TW_ETF">台股ETF</option>
+            <option value="US">美股</option>
+            <option value="OTHER">其他</option>
+          </select>
+        </div>
+        <div class="field"><label>持有股數</label><input id="f-shares" type="number" inputmode="decimal" placeholder="1000" /></div>
+        <div class="field"><label>成本價（含稅費）</label><input id="f-cost" type="number" inputmode="decimal" step="0.01" placeholder="932" /></div>
+      </div>
+    </div>
+    <div class="form-section">
+      <div class="field">
+        <label>持倉備忘 — 進場邏輯、停損條件</label>
+        <textarea id="f-note" placeholder="例：中長線持有，AI用電訂單能見度到2028。停損條件：訂單取消或EPS下修才考慮出場，不以短線股價波動為停損依據。"></textarea>
+      </div>
+    </div>
+    <button class="btn btn-full" onclick="addStock()">新增到庫存</button>
+    <p class="hint" style="margin-top:10px;">成本價填券商 app 顯示的含稅費成本價。備忘欄建議記下你的進場邏輯，短線波動時用來對照，避免情緒性操作。</p>
+  </div>
+
+  <!-- Settings tab -->
+  <div class="content" id="tab-settings" style="display:none;">
+    <div class="settings-card">
+      <div class="settings-title">手續費設定</div>
+      <div class="form-grid" style="gap:10px;">
+        <div class="field">
+          <label>券商手續費折扣</label>
+          <select id="s-discount" onchange="saveSettings()">
+            <option value="1.0">無折扣（0.1425%）</option>
+            <option value="0.9">9折（0.128%）</option>
+            <option value="0.85" selected>8.5折（0.121%）</option>
+            <option value="0.8">8折（0.114%）</option>
+            <option value="0.7">7折（0.100%）</option>
+            <option value="0.28">低費券商（富果/永豐 0.04%）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>美股手續費（每股 USD）</label>
+          <input id="s-us-fee" type="number" step="0.001" value="0.005" onchange="saveSettings()" inputmode="decimal" />
+        </div>
+      </div>
+    </div>
+    <div class="settings-card">
+      <div class="settings-title">股價資料來源</div>
+      <p style="font-size:12px;color:var(--muted);line-height:1.8;">
+        來源：Yahoo Finance 非官方 API<br>
+        台股格式：<code>1519.TW</code>（上市）/ <code>.TWO</code>（上櫃）<br>
+        美股格式：<code>AAPL</code>、<code>NVDA</code> 等<br>
+        盤中為即時價，收盤後為收盤價。<br>
+        若 API 失敗，可在各持倉手動輸入現價。
+      </p>
+    </div>
+    <div class="settings-card">
+      <div class="settings-title">匯出 / 備份</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost" onclick="exportData()" style="flex:1;">匯出 JSON</button>
+        <label class="btn btn-ghost" style="flex:1;text-align:center;cursor:pointer;">
+          匯入 JSON<input type="file" accept=".json" style="display:none;" onchange="importData(event)" />
+        </label>
+      </div>
+      <p class="hint" style="margin-top:8px;">匯出後可備份或換裝置使用。</p>
+    </div>
+  </div>
+</div>
+
+<!-- Install banner (shown on mobile if installable) -->
+<div id="install-banner" style="display:none;">
+  <span>加到主畫面，像 app 一樣使用</span>
+  <button class="btn-dismiss" onclick="dismissInstall()">略過</button>
+  <button class="btn-install" onclick="installApp()">安裝</button>
+</div>
+
+<script>
+// ── Storage ──────────────────────────────────────────
+const KEY = 'portfolio_pwa_v1';
+const KEY_CFG = 'portfolio_cfg_v1';
+let holdings = [];
+let cfg = { discount: 0.85, usFeePerShare: 0.005 };
+
+function loadData() {
+  try { holdings = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch(e) { holdings = []; }
+  try {
+    const c = JSON.parse(localStorage.getItem(KEY_CFG) || '{}');
+    cfg = { ...cfg, ...c };
+  } catch(e) {}
+  const d = document.getElementById('s-discount');
+  const u = document.getElementById('s-us-fee');
+  if(d) d.value = cfg.discount;
+  if(u) u.value = cfg.usFeePerShare;
+}
+function saveData() { localStorage.setItem(KEY, JSON.stringify(holdings)); }
+function saveSettings() {
+  cfg.discount = parseFloat(document.getElementById('s-discount').value);
+  cfg.usFeePerShare = parseFloat(document.getElementById('s-us-fee').value);
+  localStorage.setItem(KEY_CFG, JSON.stringify(cfg));
+  holdings.forEach(h => recalc(h.id));
+  renderSummary();
+}
+
+// ── Tabs ─────────────────────────────────────────────
+function switchTab(t) {
+  ['portfolio','add','settings'].forEach(id => {
+    document.getElementById('tab-' + id).style.display = id === t ? '' : 'none';
+  });
+  document.querySelectorAll('.tab').forEach((el, i) => {
+    el.classList.toggle('active', ['portfolio','add','settings'][i] === t);
+  });
+}
+
+// ── Yahoo Finance fetch ───────────────────────────────
+function getYahooSym(h) {
+  if(h.market === 'US') return h.symbol;
+  if(h.market === 'TW_OTC') return h.symbol + '.TWO';
+  return h.symbol + '.TW';
+}
+
+async function fetchPrice(h) {
+  const sym = getYahooSym(h);
+  const urls = [
+    `https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=1d&range=1d`,
+    `https://query2.finance.yahoo.com/v8/finance/chart/${sym}?interval=1d&range=1d`
+  ];
+  for(const url of urls) {
+    try {
+      const r = await fetch(url);
+      if(!r.ok) continue;
+      const data = await r.json();
+      const meta = data?.chart?.result?.[0]?.meta;
+      if(!meta) continue;
+      const price = meta.regularMarketPrice || meta.previousClose;
+      const prev  = meta.chartPreviousClose || meta.previousClose;
+      const chg   = price - prev;
+      return { price, chg, chgPct: chg / prev * 100, ok: true };
+    } catch(e) { continue; }
+  }
+  return { ok: false };
+}
+
+async function refreshAll() {
+  const dot = document.getElementById('api-dot');
+  const txt = document.getElementById('api-txt');
+  dot.className = 'status-dot dot-amber';
+  txt.textContent = '更新中...';
+  let ok = 0, fail = 0;
+  for(const h of holdings) {
+    if(h.market === 'OTHER') continue;
+    const liveEl = document.getElementById('live-' + h.id);
+    if(liveEl) liveEl.innerHTML = '<span style="color:var(--muted);font-size:11px;">抓取中…</span>';
+    const res = await fetchPrice(h);
+    if(res.ok) {
+      h.currentPrice = res.price;
+      h.liveChg = res.chg;
+      h.liveChgPct = res.chgPct;
+      h.priceTime = new Date().toLocaleTimeString('zh-TW', { hour:'2-digit', minute:'2-digit' });
+      ok++;
+    } else {
+      h.liveFailed = true;
+      fail++;
+    }
+    saveData();
+    recalc(h.id);
+    renderLive(h.id);
+  }
+  renderSummary();
+  const now = new Date().toLocaleTimeString('zh-TW', { hour:'2-digit', minute:'2-digit' });
+  document.getElementById('last-update').textContent = now;
+  if(fail === 0) {
+    dot.className = 'status-dot dot-green';
+    txt.textContent = `已更新 ${ok} 檔（${now}）`;
+  } else {
+    dot.className = 'status-dot dot-amber';
+    txt.textContent = `${ok} 檔更新，${fail} 檔失敗（可手動輸入）`;
+  }
+}
+
+// ── Fee calc ─────────────────────────────────────────
+function calcFees(h, sellPrice) {
+  const s = h.shares, BASE = 0.001425, MIN = 20;
+  let buyFee = 0, sellFee = 0, sellTax = 0;
+  if(['TW','TW_OTC','TW_ETF'].includes(h.market)) {
+    const tax = h.market === 'TW_ETF' ? 0.001 : 0.003;
+    buyFee  = Math.max(MIN, Math.round(h.cost * s * BASE * cfg.discount));
+    sellFee = Math.max(MIN, Math.round(sellPrice * s * BASE * cfg.discount));
+    sellTax = Math.round(sellPrice * s * tax);
+  } else if(h.market === 'US') {
+    buyFee  = cfg.usFeePerShare * s;
+    sellFee = cfg.usFeePerShare * s;
+  }
+  const gross = (sellPrice - h.cost) * s;
+  const net   = gross - sellFee - sellTax;
+  return {
+    sellFee, sellTax, gross, net,
+    netPct: net / (h.cost * s) * 100,
+    breakeven: h.cost + (sellFee + sellTax) / s
+  };
+}
+
+// ── Render helpers ────────────────────────────────────
+function renderLive(id) {
+  const h = holdings.find(h => h.id === id);
+  const el = document.getElementById('live-' + id);
+  if(!h || !el) return;
+  if(h.liveFailed && !h.currentPrice) {
+    el.innerHTML = '<span class="badge badge-err">抓取失敗</span>'; return;
+  }
+  if(!h.currentPrice) { el.innerHTML = ''; return; }
+  const sign = h.liveChg >= 0 ? '+' : '';
+  const cls  = h.liveChg > 0 ? 'pos' : h.liveChg < 0 ? 'neg' : 'zero';
+  el.innerHTML = `
+    <div class="live-price">${h.currentPrice.toFixed(2)}</div>
+    ${h.liveChg != null ? `<div class="live-chg ${cls}">${sign}${h.liveChg.toFixed(2)} (${sign}${h.liveChgPct.toFixed(2)}%)</div>` : ''}
+    ${h.priceTime ? `<div style="font-size:10px;color:var(--muted);">${h.priceTime}</div>` : ''}`;
+}
+
+function recalc(id) {
+  const h  = holdings.find(h => h.id === id);
+  const pEl = document.getElementById('pnl-block-' + id);
+  const bEl = document.getElementById('breakdown-' + id);
+  const beEl = document.getElementById('breakeven-' + id);
+  if(!h || !pEl) return;
+  if(!h.currentPrice || isNaN(h.currentPrice)) {
+    pEl.innerHTML = '<div class="pnl-main zero">—</div>';
+    if(bEl) bEl.innerHTML = '';
+    if(beEl) beEl.textContent = '—';
+    return;
+  }
+  const f    = calcFees(h, h.currentPrice);
+  const sign = f.net >= 0 ? '+' : '';
+  const cls  = f.net > 0 ? 'pos' : f.net < 0 ? 'neg' : 'zero';
+  const cur  = h.market === 'US' ? 'USD ' : '';
+  pEl.innerHTML = `
+    <div class="pnl-main ${cls}">${sign}${cur}${Math.round(f.net).toLocaleString()}</div>
+    <div class="pnl-sub">${sign}${f.netPct.toFixed(2)}% 含賣出費</div>`;
+  if(bEl) bEl.innerHTML = `
+    <div class="brow"><span class="brow-label">毛損益</span><span class="${f.gross>=0?'pos':'neg'}">${f.gross>=0?'+':''}${Math.round(f.gross).toLocaleString()}</span></div>
+    <div class="brow"><span class="brow-label">賣出手續費</span><span class="neg">－${Math.round(f.sellFee).toLocaleString()}</span></div>
+    ${f.sellTax>0?`<div class="brow"><span class="brow-label">交易稅（${h.market==='TW_ETF'?'0.1%':'0.3%'}）</span><span class="neg">－${Math.round(f.sellTax).toLocaleString()}</span></div>`:''}
+    <div class="brow"><span class="brow-label">淨損益（實際入帳）</span><span class="${cls}">${sign}${Math.round(f.net).toLocaleString()} (${f.netPct.toFixed(2)}%)</span></div>`;
+  if(beEl) beEl.textContent = cur + f.breakeven.toFixed(2);
+}
+
+function renderSummary() {
+  let totalCost = 0, netTotal = 0, cnt = 0;
+  holdings.forEach(h => {
+    totalCost += h.cost * h.shares;
+    if(h.currentPrice && !isNaN(h.currentPrice)) { netTotal += calcFees(h, h.currentPrice).net; cnt++; }
+  });
+  const pct = totalCost > 0 ? netTotal / totalCost * 100 : 0;
+  const cls = netTotal > 0 ? 'color:var(--green)' : netTotal < 0 ? 'color:var(--red)' : '';
+  document.getElementById('summary-bar').innerHTML = `
+    <div class="sum-card"><div class="sum-label">持倉數</div><div class="sum-val">${holdings.length}</div></div>
+    <div class="sum-card"><div class="sum-label">總成本</div><div class="sum-val" style="font-size:12px;">${totalCost>0?totalCost.toLocaleString('zh-TW',{maximumFractionDigits:0}):'—'}</div></div>
+    <div class="sum-card"><div class="sum-label">淨損益${cnt<holdings.length?' *':''}</div><div class="sum-val" style="${cls};font-size:12px;">${cnt>0?(netTotal>=0?'+':'')+Math.round(netTotal).toLocaleString()+'('+pct.toFixed(1)+'%)':'按更新'}</div></div>`;
+}
+
+function toggleDetail(id) {
+  const el = document.getElementById('detail-' + id);
+  const ch = document.getElementById('chev-' + id);
+  const open = el.classList.toggle('open');
+  ch.classList.toggle('open', open);
+}
+
+function renderPortfolio() {
+  renderSummary();
+  const list = document.getElementById('stock-list');
+  if(holdings.length === 0) {
+    list.innerHTML = '<div class="empty">還沒有持倉<br><span style="font-size:12px;">點上方「新增」建立庫存</span></div>';
+    return;
+  }
+  const mktLabel = { TW:'上市', TW_OTC:'上櫃', TW_ETF:'ETF', US:'美股', OTHER:'其他' };
+  list.innerHTML = holdings.map(h => `
+    <div class="stock-card">
+      <div class="card-header" onclick="toggleDetail('${h.id}')">
+        <div>
+          <div class="stock-top">
+            <span class="stock-name">${h.symbol} ${h.name}</span>
+            <span class="badge badge-y">${mktLabel[h.market]||h.market}</span>
+            ${h.currentPrice?'<span class="badge badge-live">live</span>':''}
+          </div>
+          <div class="stock-meta">${h.shares.toLocaleString()} 股 ｜ 成本 ${h.cost.toFixed(2)}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div>
+            <div id="live-${h.id}" style="text-align:right;min-width:70px;"></div>
+            <div id="pnl-block-${h.id}"></div>
+          </div>
+          <span class="chevron" id="chev-${h.id}">▼</span>
+        </div>
+      </div>
+      <div class="card-detail" id="detail-${h.id}">
+        <div class="detail-row">
+          <div>
+            <div class="detail-label">保本出場價</div>
+            <div class="detail-val" id="breakeven-${h.id}">—</div>
+          </div>
+          <div>
+            <div class="detail-label">手動輸入現價</div>
+            <div class="manual-input">
+              <input type="number" inputmode="decimal" step="0.01"
+                placeholder="${h.currentPrice ? h.currentPrice.toFixed(2) : '輸入'}"
+                oninput="manualPrice('${h.id}',this.value)" />
+            </div>
+          </div>
+        </div>
+        <div class="breakdown" id="breakdown-${h.id}"></div>
+        ${h.note ? `<div class="memo-box">${h.note}</div>` : ''}
+        <div class="row-actions">
+          <button class="btn btn-ghost" onclick="editNote('${h.id}')">✏️ 編輯備忘</button>
+          <button class="btn btn-ghost btn-red" onclick="deleteStock('${h.id}')">刪除</button>
+        </div>
+      </div>
+    </div>`).join('');
+  holdings.forEach(h => { recalc(h.id); renderLive(h.id); });
+}
+
+// ── Actions ───────────────────────────────────────────
+function addStock() {
+  const symbol = document.getElementById('f-symbol').value.trim().toUpperCase();
+  const name   = document.getElementById('f-name').value.trim();
+  const market = document.getElementById('f-market').value;
+  const shares = parseFloat(document.getElementById('f-shares').value);
+  const cost   = parseFloat(document.getElementById('f-cost').value);
+  const note   = document.getElementById('f-note').value.trim();
+  if(!symbol || !name || !shares || !cost) { alert('請填寫代號、名稱、股數和成本價'); return; }
+  holdings.push({ id: Date.now().toString(), symbol, name, market, shares, cost, note, currentPrice: null });
+  saveData();
+  ['f-symbol','f-name','f-shares','f-cost','f-note'].forEach(id => document.getElementById(id).value = '');
+  switchTab('portfolio');
+  renderPortfolio();
+}
+
+function deleteStock(id) {
+  if(!confirm('確認刪除這筆持倉？')) return;
+  holdings = holdings.filter(h => h.id !== id);
+  saveData(); renderPortfolio();
+}
+
+function manualPrice(id, val) {
+  const h = holdings.find(h => h.id === id);
+  if(!h || val === '') return;
+  h.currentPrice = parseFloat(val);
+  h.liveChg = null; h.liveChgPct = null; h.liveFailed = false;
+  saveData(); recalc(id); renderLive(id); renderSummary();
+}
+
+function editNote(id) {
+  const h = holdings.find(h => h.id === id);
+  if(!h) return;
+  const n = prompt('編輯持倉備忘（進場邏輯、停損條件）：', h.note || '');
+  if(n === null) return;
+  h.note = n; saveData(); renderPortfolio();
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify({ holdings, cfg }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `portfolio_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+
+function importData(e) {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if(data.holdings) { holdings = data.holdings; saveData(); }
+      if(data.cfg) { cfg = { ...cfg, ...data.cfg }; localStorage.setItem(KEY_CFG, JSON.stringify(cfg)); }
+      renderPortfolio();
+      alert('匯入成功！');
+    } catch(err) { alert('匯入失敗，請確認檔案格式'); }
+  };
+  reader.readAsText(file);
+}
+
+// ── PWA install ───────────────────────────────────────
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  if(!localStorage.getItem('install-dismissed')) {
+    document.getElementById('install-banner').style.display = 'flex';
+  }
+});
+function installApp() {
+  if(deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(() => {
+      document.getElementById('install-banner').style.display = 'none';
+    });
+  }
+}
+function dismissInstall() {
+  localStorage.setItem('install-dismissed', '1');
+  document.getElementById('install-banner').style.display = 'none';
+}
+
+// ── Init ──────────────────────────────────────────────
+loadData();
+renderPortfolio();
+
+// Register service worker
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
